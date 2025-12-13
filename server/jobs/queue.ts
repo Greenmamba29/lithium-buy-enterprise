@@ -41,7 +41,7 @@ export const emailWorker = new Worker(
     const { sendEmailSync } = await import("../services/emailService.js");
     await sendEmailSync(job.data);
   },
-  connectionOpts ? { connection: connectionOpts } : {}
+  queueOptions
 );
 
 /**
@@ -53,7 +53,7 @@ export const dataSyncWorker = new Worker(
     logger.info({ source: "queue", jobId: job.id, jobName: job.name }, "Processing data sync job");
     // Data sync jobs can be added here as needed
   },
-  connectionOpts ? { connection: connectionOpts } : {}
+  queueOptions
 );
 
 /**
@@ -68,7 +68,7 @@ export const telebuyWorker = new Worker(
       await runPostCallAutomation(job.data.sessionId);
     }
   },
-  connectionOpts ? { connection: connectionOpts } : {}
+  queueOptions
 );
 
 /**
@@ -100,7 +100,7 @@ export const perplexityWorker = new Worker(
         logger.warn({ jobName: job.name }, "Unknown Perplexity job name");
     }
   },
-  connectionOpts ? { connection: connectionOpts } : {}
+  queueOptions
 );
 
 /**
