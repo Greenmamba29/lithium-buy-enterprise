@@ -1,5 +1,5 @@
 import { type Express, type Request, type Response } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { type Store, type IncrementResponse } from "express-rate-limit";
 import { Redis } from "@upstash/redis";
 
 /**
