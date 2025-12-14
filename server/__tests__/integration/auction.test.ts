@@ -21,6 +21,9 @@ describe("Auction Service Integration Tests", () => {
   let testSellerId: string | null = null;
   let testBidderId: string | null = null;
 
+  // Check if we have a test database connection
+  const hasTestDatabase = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY;
+
   // Setup: Create test users before all tests
   beforeAll(async () => {
     // For integration tests, we would typically use test users
