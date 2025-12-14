@@ -11,9 +11,6 @@ export default defineConfig({
     typecheck: {
       tsconfig: './tsconfig.test.json',
     },
-    typecheck: {
-      tsconfig: './tsconfig.test.json',
-    },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
