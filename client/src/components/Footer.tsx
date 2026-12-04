@@ -1,6 +1,7 @@
 import { Link } from 'wouter';
 import { Diamond } from 'lucide-react';
-import { SiLinkedin, SiX, SiGithub } from 'react-icons/si';
+import { SiX, SiGithub } from 'react-icons/si';
+import { FaLinkedin } from 'react-icons/fa';
 
 const footerLinks = {
   directory: [
@@ -82,7 +83,7 @@ export default function Footer() {
                 <SiX className="h-5 w-5" />
               </a>
               <a href="#" className="text-stone-400 hover:text-gold transition-colors" data-testid="link-linkedin">
-                <SiLinkedin className="h-5 w-5" />
+                <FaLinkedin className="h-5 w-5" />
               </a>
               <a href="#" className="text-stone-400 hover:text-gold transition-colors" data-testid="link-github">
                 <SiGithub className="h-5 w-5" />
