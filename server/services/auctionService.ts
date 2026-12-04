@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../db/client.js";
+import { attachUsers } from "../db/users.js";
 import { logger } from "../utils/logger.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
 import { executeTransaction, createDeleteRollback } from "../utils/transactions.js";
@@ -314,7 +315,7 @@ export async function getAuctionById(auctionId: string): Promise<any> {
     .select(`
       *,
       auction_lots(*),
-      bids(*, bidder:auth.users(id, email))
+      bids(*)
     `)
     .eq("id", auctionId)
     .single();
@@ -323,6 +324,7 @@ export async function getAuctionById(auctionId: string): Promise<any> {
     throw new NotFoundError("Auction");
   }
 
+  await attachUsers(auction.bids || [], "bidder_id", "bidder");
   return auction;
 }
 

@@ -15,6 +15,13 @@ import {
   getActivityAnalyticsData,
   getMarketShareData,
 } from "../services/analyticsService.js";
+import { getPerformanceSummary } from "../utils/monitoring.js";
+
+/** Integer query param clamped to [min, max]; falls back to `fallback`. */
+function intParam(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
 
 /**
  * GET /api/admin/dashboard
@@ -94,6 +101,41 @@ export const getNews = asyncHandler(async (req: Request, res: Response) => {
 /**
  * Register admin routes
  */
+/**
+ * GET /api/admin/analytics/user-growth?days=30
+ */
+export const getUserGrowth = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ data: await getUserGrowthData(intParam(req.query.days, 30, 1, 365)) });
+});
+
+/**
+ * GET /api/admin/analytics/revenue?days=30
+ */
+export const getRevenueAnalytics = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ data: await getRevenueAnalyticsData(intParam(req.query.days, 30, 1, 365)) });
+});
+
+/**
+ * GET /api/admin/analytics/activity?hours=24
+ */
+export const getActivityAnalytics = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ data: await getActivityAnalyticsData(intParam(req.query.hours, 24, 1, 168)) });
+});
+
+/**
+ * GET /api/admin/analytics/market-share
+ */
+export const getMarketShare = asyncHandler(async (_req: Request, res: Response) => {
+  res.json({ data: await getMarketShareData() });
+});
+
+/**
+ * GET /api/admin/analytics/performance
+ */
+export const getPerformanceMetrics = asyncHandler(async (_req: Request, res: Response) => {
+  res.json({ data: getPerformanceSummary() });
+});
+
 export function registerAdminRoutes(app: Express) {
   app.get("/api/admin/dashboard", requireAuth, requireRole("admin"), getDashboard);
   app.get("/api/admin/dashboard/kpis", requireAuth, requireRole("admin"), getKPIsRoute);

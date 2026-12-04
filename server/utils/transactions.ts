@@ -15,7 +15,7 @@ import { logger } from "./logger.js";
  */
 
 export interface TransactionOperation<T = any> {
-  execute: (previousResults?: any[]) => Promise<T>;
+  execute: (previousResults: any[]) => Promise<T>;
   rollback?: (result: T) => Promise<void>;
   description: string;
 }

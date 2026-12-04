@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../db/client.js";
+import { attachUsers } from "../db/users.js";
 import { logger } from "../utils/logger.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
 
@@ -220,7 +221,6 @@ export async function getContractById(contractId: string, userId: string): Promi
     .from("contracts")
     .select(`
       *,
-      buyer:auth.users(id, email),
       supplier:suppliers(id, name, logo_url)
     `)
     .eq("id", contractId)
@@ -244,6 +244,7 @@ export async function getContractById(contractId: string, userId: string): Promi
     }
   }
 
+  await attachUsers([contract], "buyer_id", "buyer");
   return contract;
 }
 
@@ -264,7 +265,6 @@ export async function listContracts(filters?: {
     .from("contracts")
     .select(`
       *,
-      buyer:auth.users(id, email),
       supplier:suppliers(id, name, logo_url)
     `, { count: "exact" })
     .order("created_at", { ascending: false })
@@ -289,7 +289,7 @@ export async function listContracts(filters?: {
   }
 
   return {
-    data: data || [],
+    data: await attachUsers(data || [], "buyer_id", "buyer"),
     total: count || 0,
   };
 }

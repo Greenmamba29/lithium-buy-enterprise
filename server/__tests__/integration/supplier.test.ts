@@ -1,13 +1,24 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { supabaseAdmin } from "../../db/client.js";
-import { executeTransaction } from "../../utils/transactions.js";
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from "vitest";
+
+// These tests write to a real Supabase database. They run only when one is configured
+// (SUPABASE_URL plus a service key); otherwise they are reported as skipped instead of
+// failing the whole run at import time.
+const hasDatabase = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+let supabaseAdmin: typeof import("../../db/client.js").supabaseAdmin;
+let executeTransaction: typeof import("../../utils/transactions.js").executeTransaction;
 
 /**
  * Integration tests for supplier creation flow
  * Tests the complete multi-table transaction
  */
 
-describe("Supplier Creation Flow", () => {
+describe.skipIf(!hasDatabase)("Supplier Creation Flow", () => {
+  beforeAll(async () => {
+    ({ supabaseAdmin } = await import("../../db/client.js"));
+    ({ executeTransaction } = await import("../../utils/transactions.js"));
+  });
+
   let testSupplierId: string | null = null;
   let testUserId: string | null = null;
 

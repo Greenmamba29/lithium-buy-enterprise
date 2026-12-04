@@ -142,25 +142,17 @@ export function sentryErrorHandler(err: any, req: any, res: any, next: any) {
 /**
  * Express request handler middleware
  */
-export function sentryRequestHandler(req: any, res: any, next: any) {
-  if (sentryInitialized) {
-    import("@sentry/node").then((Sentry) => {
-      Sentry.Handlers.requestHandler()(req, res, next);
-    });
-  } else {
-    next();
-  }
+export function sentryRequestHandler(_req: any, _res: any, next: any) {
+  // @sentry/node v8 removed Sentry.Handlers; per-request isolation comes from
+  // Sentry.init's HTTP/Express instrumentation. Calling Handlers.requestHandler()
+  // threw on every request when SENTRY_DSN was set, so this just passes through.
+  next();
 }
 
 /**
  * Express tracing handler middleware
  */
-export function sentryTracingHandler(req: any, res: any, next: any) {
-  if (sentryInitialized) {
-    import("@sentry/node").then((Sentry) => {
-      Sentry.Handlers.tracingHandler()(req, res, next);
-    });
-  } else {
-    next();
-  }
+export function sentryTracingHandler(_req: any, _res: any, next: any) {
+  // Tracing is automatic in @sentry/node v8 (see sentryRequestHandler).
+  next();
 }

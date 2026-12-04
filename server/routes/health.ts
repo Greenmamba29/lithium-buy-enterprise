@@ -86,11 +86,12 @@ async function checkExternalAPIs(): Promise<{
   gemini: { status: string; error?: string };
   docusign: { status: string; error?: string };
 }> {
-  const results = {
-    daily: { status: "not_configured" as string, error: undefined as string | undefined },
-    perplexity: { status: "not_configured" as string, error: undefined as string | undefined },
-    gemini: { status: "not_configured" as string, error: undefined as string | undefined },
-    docusign: { status: "not_configured" as string, error: undefined as string | undefined },
+  type Check = { status: string; error?: string };
+  const results: { daily: Check; perplexity: Check; gemini: Check; docusign: Check } = {
+    daily: { status: "not_configured" },
+    perplexity: { status: "not_configured" },
+    gemini: { status: "not_configured" },
+    docusign: { status: "not_configured" },
   };
 
   // Check Daily.co

@@ -102,6 +102,8 @@ export async function orchestrateTelebuyFlow(
     }
   }
 
+  const supplierEmail: string | undefined = (supplier as any).supplier_profiles?.[0]?.contact_email;
+
   // 5. Send calendar invites
   const scheduledDate = new Date(data.scheduled_at);
   const endDate = new Date(scheduledDate.getTime() + 60 * 60 * 1000); // 1 hour duration
@@ -148,7 +150,6 @@ export async function orchestrateTelebuyFlow(
   }
 
   // 6. Send notification emails
-  const supplierEmail = (supplier as any).supplier_profiles?.[0]?.contact_email;
   if (supplierEmail) {
     try {
       await sendEmail({

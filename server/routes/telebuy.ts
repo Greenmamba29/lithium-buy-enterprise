@@ -228,11 +228,20 @@ export const endTelebuySession = asyncHandler(async (req: Request, res: Response
   try {
     // Enqueue post-call automation job
     const { telebuyQueue } = await import("../jobs/queue.js");
-    await telebuyQueue.add("post-call-automation", {
-      sessionId: id,
-    });
-
-    logger.info({ source: "telebuy", sessionId: id }, "Post-call automation job enqueued");
+    if (telebuyQueue) {
+      await telebuyQueue.add("post-call-automation", {
+        sessionId: id,
+      });
+      logger.info({ source: "telebuy", sessionId: id }, "Post-call automation job enqueued");
+    } else {
+      // No Redis: run the automation in the background of this process instead.
+      void runPostCallAutomation(id).catch((error: unknown) =>
+        logger.error(
+          { source: "telebuy", sessionId: id, error: error instanceof Error ? error.message : "Unknown" },
+          "Post-call automation failed"
+        )
+      );
+    }
   } catch (error) {
     logger.error(
       {

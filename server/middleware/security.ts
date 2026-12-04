@@ -66,20 +66,27 @@ export function setupSecurity(app: Express) {
       ? [] // Must be explicitly set in production
       : ["http://localhost:5000", "http://localhost:5173"];
 
-  app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow requests with no origin (mobile apps, Postman, etc.)
-        if (!origin) {
-          return callback(null, true);
-        }
+  // Same-origin requests (the app loading its own crossorigin scripts and styles) are
+  // always allowed. Previously, with CORS_ORIGIN unset in production, even those were
+  // rejected with a server error, so the client rendered blank. Other origins must be
+  // listed in CORS_ORIGIN; unlisted ones simply get no CORS headers.
+  const isSameOrigin = (origin: string, host: string | undefined) => {
+    try {
+      return Boolean(host) && new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  };
 
-        if (allowedOrigins.includes(origin) || process.env.NODE_ENV === "development") {
-          callback(null, true);
-        } else {
-          callback(new Error("Not allowed by CORS"));
-        }
-      },
+  app.use((req, res, next) => {
+    const origin = req.header("Origin");
+    const allowed =
+      !origin ||
+      isSameOrigin(origin, req.headers.host) ||
+      allowedOrigins.includes(origin) ||
+      process.env.NODE_ENV === "development";
+    return cors({
+      origin: allowed,
       credentials: true,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowedHeaders: [
@@ -89,8 +96,8 @@ export function setupSecurity(app: Express) {
         "X-CSRF-Token",
       ],
       exposedHeaders: ["X-Request-ID"],
-    })
-  );
+    })(req, res, next);
+  });
 
   // Request size limits
   app.use((req: Request, res: Response, next: NextFunction) => {
