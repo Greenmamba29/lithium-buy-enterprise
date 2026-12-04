@@ -36,6 +36,12 @@ export async function sendEmail(options: {
     throw new InternalServerError("Email service not configured. SMTP credentials required.");
   }
 
+  // Without Redis there is no queue: send now rather than silently dropping the email.
+  if (!emailQueue) {
+    await sendEmailSync(options);
+    return;
+  }
+
   // Enqueue email job for async processing
   await emailQueue.add("send-email", {
     to: options.to,

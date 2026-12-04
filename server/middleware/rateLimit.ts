@@ -1,5 +1,5 @@
 import { type Express, type Request, type Response } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { type IncrementResponse, type Options, type Store } from "express-rate-limit";
 import { Redis } from "@upstash/redis";
 
 /**
@@ -27,27 +27,36 @@ if (
 /**
  * Custom store for express-rate-limit using Upstash Redis
  */
-class UpstashStore implements rateLimit.Store {
+class UpstashStore implements Store {
   private redis: Redis;
-  private prefix: string;
+  private windowMs = 60_000;
+  readonly prefix: string;
 
-  constructor(redis: Redis, prefix = "rl:") {
+  /** Each limiter needs its own prefix, or their counters collide. */
+  constructor(redis: Redis, prefix: string) {
     this.redis = redis;
     this.prefix = prefix;
   }
 
-  async increment(key: string): Promise<rateLimit.IncrementResponse> {
+  /** Called by express-rate-limit with the limiter's options. */
+  init(options: Options): void {
+    this.windowMs = options.windowMs;
+  }
+
+  async increment(key: string): Promise<IncrementResponse> {
     const fullKey = `${this.prefix}${key}`;
     const count = await this.redis.incr(fullKey);
-    
-    // Set expiration on first increment
+
+    // Start the window on the first hit. (This was a fixed 60s, so a "15 minute"
+    // limit reset every minute.)
     if (count === 1) {
-      await this.redis.expire(fullKey, 60); // 60 seconds default
+      await this.redis.pexpire(fullKey, this.windowMs);
     }
+    const ttl = await this.redis.pttl(fullKey);
 
     return {
       totalHits: count,
-      resetTime: new Date(Date.now() + 60000), // Approximate
+      resetTime: new Date(Date.now() + (ttl > 0 ? ttl : this.windowMs)),
     };
   }
 
@@ -76,7 +85,7 @@ export const apiLimiter = rateLimit({
   message: "Too many requests from this IP, please try again later.",
   standardHeaders: true, // Return rate limit info in `RateLimit-*` headers
   legacyHeaders: false, // Disable `X-RateLimit-*` headers
-  store: redisClient ? new UpstashStore(redisClient) : undefined,
+  store: redisClient ? new UpstashStore(redisClient, "rl:api:") : undefined,
   skip: (req: Request) => {
     // Skip rate limiting for health checks
     return req.path === "/health" || req.path === "/ready";
@@ -93,7 +102,7 @@ export const authLimiter = rateLimit({
   message: "Too many authentication attempts, please try again later.",
   standardHeaders: true,
   legacyHeaders: false,
-  store: redisClient ? new UpstashStore(redisClient) : undefined,
+  store: redisClient ? new UpstashStore(redisClient, "rl:auth:") : undefined,
   skipSuccessfulRequests: true, // Don't count successful requests
 });
 
@@ -107,7 +116,7 @@ export const quoteLimiter = rateLimit({
   message: "Too many quote requests, please try again later.",
   standardHeaders: true,
   legacyHeaders: false,
-  store: redisClient ? new UpstashStore(redisClient) : undefined,
+  store: redisClient ? new UpstashStore(redisClient, "rl:quote:") : undefined,
 });
 
 /**

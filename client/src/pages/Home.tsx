@@ -17,7 +17,9 @@ import CompareBar from '@/components/CompareBar';
 import QuickViewModal from '@/components/QuickViewModal';
 import ComparisonTable from '@/components/ComparisonTable';
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from '@/components/GlassCard';
-import { useSuppliers, type Supplier } from '@/hooks/useSuppliers';
+import { useSuppliers } from '@/hooks/useSuppliers';
+import type { Supplier } from '@/data/suppliers';
+import { toViewSupplier } from '@/lib/supplierView';
 
 const defaultFilters: FilterState = {
   productTypes: [],
@@ -59,7 +61,7 @@ export default function Home() {
   // Fetch suppliers from API
   const { data: suppliersData, isLoading, error } = useSuppliers(apiFilters);
 
-  const filteredSuppliers = suppliersData?.data || [];
+  const filteredSuppliers = useMemo(() => (suppliersData?.data || []).map(toViewSupplier), [suppliersData]);
   const totalSuppliers = suppliersData?.pagination.total || 0;
 
   // Get compare suppliers from fetched data
@@ -228,7 +230,7 @@ export default function Home() {
                       style={{ animationDelay: `${index * 50}ms` }}
                     >
                       <SupplierCard
-                        supplier={supplier as any}
+                        supplier={supplier}
                         isSelected={compareIds.includes(supplier.id)}
                         onCompareToggle={handleCompareToggle}
                         onQuickView={setQuickViewSupplier}

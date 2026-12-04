@@ -10,7 +10,7 @@ import { join } from "path";
 const isDevelopment = process.env.NODE_ENV === "development";
 
 // Log aggregation targets
-const transports: pino.TransportMultiOptions["targets"] = [];
+const transports: pino.TransportTargetOptions[] = [];
 
 // Development: Pretty console output
 if (isDevelopment) {

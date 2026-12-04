@@ -103,7 +103,20 @@ app.use((req, res, next) => {
 
   await registerRoutes(httpServer, app);
 
-  // 404 handler for undefined routes (must be before error handler)
+  // Unknown API routes get a JSON 404 rather than the client's index.html.
+  app.use("/api", notFoundHandler);
+
+  // Client: static build in production, Vite in development. This must come after
+  // the API routes (its catch-all serves index.html) and before the generic 404 handler,
+  // which used to run first and answered every page request with a JSON 404.
+  if (process.env.NODE_ENV === "production") {
+    serveStatic(app);
+  } else {
+    const { setupVite } = await import("./vite");
+    await setupVite(httpServer, app);
+  }
+
+  // Anything still unmatched
   app.use(notFoundHandler);
 
   // Sentry error handler (before general error handler)
@@ -111,16 +124,6 @@ app.use((req, res, next) => {
 
   // Error handler (must be last)
   app.use(errorHandler);
-
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  if (process.env.NODE_ENV === "production") {
-    serveStatic(app);
-  } else {
-    const { setupVite } = await import("./vite");
-    await setupVite(httpServer, app);
-  }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
   // Other ports are firewalled. Default to 5000 if not specified.

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../db/client.js";
+import { attachUsers } from "../db/users.js";
 import { logger } from "../utils/logger.js";
 import { NotFoundError, ValidationError } from "../utils/errors.js";
 import { executeTransaction } from "../utils/transactions.js";
@@ -139,10 +140,8 @@ export async function getRFQById(rfqId: string, userId?: string): Promise<any> {
       *,
       rfq_responses(
         *,
-        supplier:suppliers(id, name, logo_url, verification_tier, rating),
-        user:auth.users(id, email)
-      ),
-      buyer:auth.users(id, email)
+        supplier:suppliers(id, name, logo_url, verification_tier, rating)
+      )
     `)
     .eq("id", rfqId)
     .single();
@@ -156,6 +155,8 @@ export async function getRFQById(rfqId: string, userId?: string): Promise<any> {
     throw new ValidationError("Access denied");
   }
 
+  await attachUsers([rfq], "buyer_id", "buyer");
+  await attachUsers(rfq.rfq_responses || [], "user_id", "user");
   return rfq;
 }
 
@@ -176,7 +177,6 @@ export async function listRFQs(filters?: {
     .from("rfqs")
     .select(`
       *,
-      buyer:auth.users(id, email),
       rfq_responses(count)
     `, { count: "exact" })
     .order("created_at", { ascending: false })
@@ -206,7 +206,7 @@ export async function listRFQs(filters?: {
   }
 
   return {
-    data: data || [],
+    data: await attachUsers(data || [], "buyer_id", "buyer"),
     total: count || 0,
   };
 }
@@ -356,8 +356,7 @@ export async function getRFQResponses(rfqId: string, buyerId: string): Promise<a
     .from("rfq_responses")
     .select(`
       *,
-      supplier:suppliers(id, name, logo_url, verification_tier, rating, review_count),
-      user:auth.users(id, email)
+      supplier:suppliers(id, name, logo_url, verification_tier, rating, review_count)
     `)
     .eq("rfq_id", rfqId)
     .order("score", { ascending: false });
@@ -366,7 +365,7 @@ export async function getRFQResponses(rfqId: string, buyerId: string): Promise<a
     throw new Error(`Failed to fetch responses: ${error.message}`);
   }
 
-  return responses || [];
+  return attachUsers(responses || [], "user_id", "user");
 }
 
 /**

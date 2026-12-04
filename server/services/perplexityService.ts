@@ -162,13 +162,13 @@ function buildPriceQuery(filters?: {
 /**
  * Analyze market news sentiment using Perplexity
  */
-export async function analyzeNewsSentiment(
-  newsItems: Array<{ title: string; content: string; url: string }>
-): Promise<Array<PerplexityNewsItem & { sentiment_score: number; sentiment_label: string }>> {
+export async function analyzeNewsSentiment<T extends { title: string; content: string; url: string }>(
+  newsItems: T[]
+): Promise<Array<T & { sentiment_score: number; sentiment_label: string }>> {
   const { apiKey, model, baseUrl } = getPerplexityConfig();
 
   try {
-    const results = [];
+    const results: Array<T & { sentiment_score: number; sentiment_label: string }> = [];
 
     for (const news of newsItems) {
       const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -205,7 +205,14 @@ export async function analyzeNewsSentiment(
       if (content) {
         const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/) || content.match(/```\n([\s\S]*?)\n```/);
         const jsonContent = jsonMatch ? jsonMatch[1] : content;
-        const sentiment = JSON.parse(jsonContent);
+        let sentiment: { sentiment_score?: number; sentiment_label?: string };
+        try {
+          sentiment = JSON.parse(jsonContent);
+        } catch {
+          // One malformed model reply shouldn't discard the whole batch.
+          logger.warn({ url: news.url }, "Unparseable sentiment response");
+          continue;
+        }
 
         results.push({
           ...news,

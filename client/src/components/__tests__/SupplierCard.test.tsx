@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import SupplierCard from '../SupplierCard';
+import { toViewSupplier } from '@/lib/supplierView';
 
 // Mock supplier data
 const mockSupplier = {
@@ -30,14 +33,21 @@ const mockSupplier = {
   locations: [{
     country: 'USA',
     city: 'Nevada',
+    address: null,
   }],
 };
+
+// Same provider the app wraps every page in (App.tsx).
+const render = (ui: ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
+
+// The card renders the view shape; API rows go through toViewSupplier first (as in Home).
+const viewSupplier = toViewSupplier(mockSupplier);
 
 describe('SupplierCard', () => {
   it('renders supplier name', () => {
     render(
       <SupplierCard
-        supplier={mockSupplier as any}
+        supplier={viewSupplier}
         isSelected={false}
         onCompareToggle={vi.fn()}
         onQuickView={vi.fn()}
@@ -50,7 +60,7 @@ describe('SupplierCard', () => {
   it('displays verification badge', () => {
     render(
       <SupplierCard
-        supplier={mockSupplier as any}
+        supplier={viewSupplier}
         isSelected={false}
       />
     );
@@ -63,7 +73,7 @@ describe('SupplierCard', () => {
     const onCompareToggle = vi.fn();
     render(
       <SupplierCard
-        supplier={mockSupplier as any}
+        supplier={viewSupplier}
         isSelected={false}
         onCompareToggle={onCompareToggle}
       />

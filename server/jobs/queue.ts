@@ -1,96 +1,91 @@
-import { Queue, Worker } from "bullmq";
+import { Queue, Worker, type ConnectionOptions, type Processor } from "bullmq";
 import { logger } from "../utils/logger.js";
 
 /**
  * Job Queue Setup
- * Uses BullMQ for background job processing
+ * Uses BullMQ for background job processing.
+ *
+ * BullMQ needs a Redis TCP connection. Set REDIS_URL, e.g. Upstash's
+ * "rediss://default:<password>@<host>.upstash.io:6379". (The previous setup passed the
+ * Upstash REST URL as a hostname, which can never connect, and with no Redis configured
+ * BullMQ fell back to localhost:6379 on every server start.)
+ *
+ * Without REDIS_URL no queues or workers are created: each queue export is null and
+ * callers run the work inline or skip it with a warning.
  */
 
-if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-  console.warn("Redis not configured. Job queue will not work.");
+export function redisConnectionFromUrl(url: string | undefined): ConnectionOptions | null {
+  if (!url) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    logger.warn({ source: "queue" }, "REDIS_URL is not a valid URL; job queues disabled");
+    return null;
+  }
+  if (parsed.protocol !== "redis:" && parsed.protocol !== "rediss:") {
+    logger.warn({ source: "queue" }, "REDIS_URL must start with redis:// or rediss://; job queues disabled");
+    return null;
+  }
+  return {
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 6379,
+    username: parsed.username ? decodeURIComponent(parsed.username) : undefined,
+    password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+    tls: parsed.protocol === "rediss:" ? {} : undefined,
+    maxRetriesPerRequest: null,
+  };
+}
+
+const connection = redisConnectionFromUrl(process.env.REDIS_URL);
+export const queuesEnabled = connection !== null;
+
+if (!queuesEnabled) {
+  logger.warn({ source: "queue" }, "REDIS_URL not set. Background jobs run inline or are skipped.");
+}
+
+function makeQueue(name: string): Queue | null {
+  return connection ? new Queue(name, { connection }) : null;
+}
+
+function makeWorker(name: string, processor: Processor): Worker | null {
+  return connection ? new Worker(name, processor, { connection }) : null;
 }
 
 // Create queues
-export const emailQueue = new Queue("emails", {
-  connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? {
-        host: process.env.UPSTASH_REDIS_REST_URL,
-        password: process.env.UPSTASH_REDIS_REST_TOKEN,
-      }
-    : undefined,
-});
-
-export const dataSyncQueue = new Queue("data-sync", {
-  connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? {
-        host: process.env.UPSTASH_REDIS_REST_URL,
-        password: process.env.UPSTASH_REDIS_REST_TOKEN,
-      }
-    : undefined,
-});
-
-export const telebuyQueue = new Queue("telebuy", {
-  connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? {
-        host: process.env.UPSTASH_REDIS_REST_URL,
-        password: process.env.UPSTASH_REDIS_REST_TOKEN,
-      }
-    : undefined,
-});
-
-export const perplexityQueue = new Queue("perplexity", {
-  connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? {
-        host: process.env.UPSTASH_REDIS_REST_URL,
-        password: process.env.UPSTASH_REDIS_REST_TOKEN,
-      }
-    : undefined,
-});
+export const emailQueue = makeQueue("emails");
+export const dataSyncQueue = makeQueue("data-sync");
+export const telebuyQueue = makeQueue("telebuy");
+export const perplexityQueue = makeQueue("perplexity");
 
 /**
  * Email worker
  */
-export const emailWorker = new Worker(
+export const emailWorker = makeWorker(
   "emails",
   async (job) => {
     logger.info({ source: "queue", jobId: job.id, jobName: job.name }, "Processing email job");
     // Use sendEmailSync to actually send the email (not enqueue another job)
     const { sendEmailSync } = await import("../services/emailService.js");
     await sendEmailSync(job.data);
-  },
-  {
-    connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-      ? {
-          host: process.env.UPSTASH_REDIS_REST_URL,
-          password: process.env.UPSTASH_REDIS_REST_TOKEN,
-        }
-      : undefined,
   }
 );
 
 /**
  * Data sync worker
  */
-export const dataSyncWorker = new Worker(
+export const dataSyncWorker = makeWorker(
   "data-sync",
   async (job) => {
     logger.info({ source: "queue", jobId: job.id, jobName: job.name }, "Processing data sync job");
     // Data sync jobs can be added here as needed
-  },
-  {
-    connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-      ? {
-          host: process.env.UPSTASH_REDIS_REST_URL,
-          password: process.env.UPSTASH_REDIS_REST_TOKEN,
-        }
-      : undefined,
   }
 );
 
 /**
  * TELEBUY worker
  */
-export const telebuyWorker = new Worker(
+export const telebuyWorker = makeWorker(
   "telebuy",
   async (job) => {
     logger.info({ source: "queue", jobId: job.id, jobName: job.name }, "Processing TELEBUY job");
@@ -98,21 +93,13 @@ export const telebuyWorker = new Worker(
       const { runPostCallAutomation } = await import("./postCallAutomation.js");
       await runPostCallAutomation(job.data.sessionId);
     }
-  },
-  {
-    connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-      ? {
-          host: process.env.UPSTASH_REDIS_REST_URL,
-          password: process.env.UPSTASH_REDIS_REST_TOKEN,
-        }
-      : undefined,
   }
 );
 
 /**
  * Perplexity worker
  */
-export const perplexityWorker = new Worker(
+export const perplexityWorker = makeWorker(
   "perplexity",
   async (job) => {
     logger.info({ source: "queue", jobId: job.id, jobName: job.name }, "Processing Perplexity job");
@@ -137,14 +124,6 @@ export const perplexityWorker = new Worker(
       default:
         logger.warn({ jobName: job.name }, "Unknown Perplexity job name");
     }
-  },
-  {
-    connection: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-      ? {
-          host: process.env.UPSTASH_REDIS_REST_URL,
-          password: process.env.UPSTASH_REDIS_REST_TOKEN,
-        }
-      : undefined,
   }
 );
 
@@ -153,7 +132,7 @@ export const perplexityWorker = new Worker(
  */
 export function addJob(
   jobName: string,
-  jobFunction: () => Promise<void>,
+  _jobFunction: () => Promise<void>,
   options?: {
     repeat?: {
       every?: number; // milliseconds
@@ -162,13 +141,8 @@ export function addJob(
     delay?: number; // milliseconds
   }
 ): void {
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    logger.warn({ jobName }, "Redis not configured, job will not be scheduled");
-    return;
-  }
-
   // Determine which queue to use based on job name
-  let queue: Queue;
+  let queue: Queue | null;
   if (jobName.startsWith("perplexity-")) {
     queue = perplexityQueue;
   } else if (jobName.startsWith("email-")) {
@@ -181,41 +155,23 @@ export function addJob(
     queue = dataSyncQueue; // Default queue
   }
 
-  if (options?.repeat) {
-    if (options.repeat.every) {
-      // Recurring job with interval
-      queue.add(
-        jobName,
-        {},
-        {
-          repeat: {
-            every: options.repeat.every,
-          },
-        }
-      );
-    } else if (options.repeat.pattern) {
-      // Cron pattern
-      queue.add(
-        jobName,
-        {},
-        {
-          repeat: {
-            pattern: options.repeat.pattern,
-          },
-        }
-      );
-    }
-  } else {
-    // One-time job
-    queue.add(
-      jobName,
-      {},
-      {
-        delay: options?.delay || 0,
-      }
-    );
+  if (!queue) {
+    logger.warn({ jobName }, "Redis not configured, job will not be scheduled");
+    return;
   }
+
+  const jobOptions = options?.repeat?.every
+    ? { repeat: { every: options.repeat.every } }
+    : options?.repeat?.pattern
+      ? { repeat: { pattern: options.repeat.pattern } }
+      : { delay: options?.delay || 0 };
+
+  queue.add(jobName, {}, jobOptions).catch((error: unknown) => {
+    logger.error(
+      { jobName, error: error instanceof Error ? error.message : "Unknown" },
+      "Failed to add job to queue"
+    );
+  });
 
   logger.info({ jobName, queue: queue.name }, "Job added to queue");
 }
-
